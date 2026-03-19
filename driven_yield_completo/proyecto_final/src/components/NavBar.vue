@@ -1,7 +1,7 @@
 <template>
   <nav class="nav" :class="{ scrolled }">
     <router-link to="/" class="nav-logo">
-      <div class="logo-brand">LOBRI<span>CARS</span></div>
+      <div class="logo-brand">DRIVEN<span>YIELDS</span></div>
       <div class="logo-sub">PRO SYSTEM</div>
     </router-link>
 
