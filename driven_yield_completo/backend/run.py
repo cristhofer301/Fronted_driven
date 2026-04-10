@@ -1,5 +1,6 @@
+# run.py
 """
-Ejecuta el backend con:
+Arranca el backend:
     python run.py
 o directamente:
     uvicorn app.main:app --reload --port 8000

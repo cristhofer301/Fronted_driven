@@ -18,9 +18,17 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore()
-  if (to.meta.requiresAuth && !auth.user) return { name: 'Login' }
+
+  // Si la ruta requiere auth pero no hay token ni user, al login
+  if (to.meta.requiresAuth && !auth.token) return { name: 'Login' }
+
+  // Si la ruta requiere admin pero el rol no es admin, al home
   if (to.meta.requiresAdmin && auth.user?.role !== 'admin') return { name: 'Home' }
-  if (to.name === 'Login' && auth.user) return auth.user.role === 'admin' ? { name: 'Admin' } : { name: 'Home' }
+
+  // Si ya está logueado e intenta ir al login, redirigir a su módulo
+  if (to.name === 'Login' && auth.token) {
+    return auth.user?.role === 'admin' ? { name: 'Admin' } : { name: 'Home' }
+  }
 })
 
 export default router

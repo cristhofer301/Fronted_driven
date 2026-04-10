@@ -250,12 +250,10 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useToast } from '../stores/toast'
 
 const auth = useAuthStore()
-const router = useRouter()
 const toast = useToast()
 const panel = ref('login')
 const showPwd = ref(false)
@@ -270,7 +268,7 @@ async function handleLogin() {
   const res = await auth.login(loginForm.username, loginForm.password)
   if (!res.ok) { toast.error(res.error); return }
   toast.success(`¡Bienvenido, ${auth.user.nombre}!`)
-  router.push(auth.user.role === 'admin' ? '/admin' : '/')
+  window.location.href = auth.user.role === 'admin' ? '/admin' : '/'
 }
 
 async function handleAdminLogin() {
@@ -278,7 +276,7 @@ async function handleAdminLogin() {
   const res = await auth.loginAdmin(adminForm.email, adminForm.password)
   if (!res.ok) { toast.error(res.error); return }
   toast.success(`¡Bienvenido, ${auth.user.nombre}!`)
-  router.push('/admin')
+  window.location.href = '/admin'
 }
 
 async function handleRegister() {
@@ -292,7 +290,7 @@ async function handleRegister() {
   const res = await auth.register(name, username, email, password, phone)
   if (!res.ok) { toast.error(res.error); return }
   toast.success('¡Cuenta creada! Iniciando sesión…')
-  router.push('/')
+  window.location.href = '/'
 }
 
 function handleForgot() {
@@ -461,7 +459,6 @@ function handleForgot() {
   margin-bottom: 1.5rem;
 }
 
-
 .field-group { margin-bottom: 0.85rem; }
 .field-label {
   display: block;
@@ -500,7 +497,6 @@ function handleForgot() {
   transition: color 0.2s;
 }
 .eye-btn:hover { color: rgba(255,255,255,0.55); }
-
 
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
 

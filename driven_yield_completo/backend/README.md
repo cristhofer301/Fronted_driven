@@ -1,128 +1,140 @@
-# Backend — Driven Yield API
+# LobriCars Pro — Backend v2.0
 
 ## Estructura
+
 ```
 backend/
 ├── app/
-│   ├── main.py          ← FastAPI + CORS
-│   ├── database.py      ← Conexión MySQL
-│   ├── security.py      ← JWT + contraseñas
+│   ├── __init__.py
+│   ├── main.py           # FastAPI app, CORS, middleware
+│   ├── database.py       # Conexión MySQL (PyMySQL)
+│   ├── security.py       # JWT + bcrypt + dependencias de auth
+│   ├── email_service.py  # Envío SMTP y plantillas de correo
 │   └── routers/
-│       ├── auth.py      ← /api/auth/login, register, me, logout
-│       ├── admin.py     ← /api/admin/login, citas, usuarios
-│       ├── citas.py     ← /api/citas (CRUD)
-│       ├── servicios.py ← /api/servicios
-│       └── perfil.py    ← /api/perfil
-├── requirements.txt
-└── run.py
+│       ├── auth.py       # /api/auth/*
+│       ├── admin.py      # /api/admin/*
+│       ├── citas.py      # /api/citas/*
+│       ├── servicios.py  # /api/servicios
+│       └── perfil.py     # /api/perfil
+├── run.py
+└── requirements.txt
 ```
 
----
-
-## Paso 1 — Importa la base de datos en MySQL
-
-Abre MySQL Workbench o phpMyAdmin y ejecuta el archivo `driven_yield1__2_.sql`.
-Asegúrate de que la BD se llame `driven_yield1`.
-
----
-
-## Paso 2 — Configura la conexión
-
-Abre `app/database.py` y ajusta:
-```python
-DB_CONFIG = {
-    "host":     "localhost",
-    "user":     "root",
-    "password": "",          # ← tu contraseña de MySQL
-    "database": "driven_yield1",
-    ...
-}
-```
-
----
-
-## Paso 3 — Instala dependencias Python
+## Instalación
 
 ```bash
-cd backend
 pip install -r requirements.txt
-```
-
----
-
-## Paso 4 — Levanta el backend
-
-```bash
 python run.py
+# o: uvicorn app.main:app --reload --port 8000
 ```
 
-Verás:
-```
-INFO:     Uvicorn running on http://0.0.0.0:8000
-INFO:     Application startup complete.
+## Variables de entorno (opcionales)
+
+| Variable          | Descripción                          | Default                              |
+|-------------------|--------------------------------------|--------------------------------------|
+| `LOBRICARS_SECRET`| Clave JWT (¡cambiar en producción!)  | `lobricars_dev_secret_CHANGE_IN_PROD_2026` |
+| `MAIL_HOST`       | Servidor SMTP                        | `smtp.gmail.com`                     |
+| `MAIL_PORT`       | Puerto SMTP                          | `587`                                |
+| `MAIL_USER`       | Email remitente                      | *(vacío = DRY-RUN, imprime en consola)* |
+| `MAIL_PASSWORD`   | Contraseña / app-key SMTP            | *(vacío)*                            |
+| `MAIL_FROM`       | Dirección From                       | igual a `MAIL_USER`                  |
+
+## SQL adicional requerido
+
+La tabla `password_reset_tokens` debe existir para el flujo forgot-password:
+
+```sql
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  id_usuario  INT          NOT NULL,
+  token       VARCHAR(128) NOT NULL UNIQUE,
+  expires_at  DATETIME     NOT NULL,
+  used        TINYINT(1)   DEFAULT 0,
+  FOREIGN KEY (id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
 ```
 
-Prueba que todo funciona: http://localhost:8000/health  
-Debe responder: `{"status":"ok","db":"connected"}`
+## Migración de contraseñas (SHA-256 → bcrypt)
+
+El backend anterior guardaba contraseñas con `hashlib.sha256` (sin sal).
+El nuevo backend usa **bcrypt** exclusivamente.
+
+Después de reemplazar el backend, los usuarios con contraseñas antiguas
+no podrán hacer login hasta que sus hashes sean migrados.
+
+**Opción A — Migración en caliente (recomendada):**
+Al hacer login, detectar si el hash empieza con `$2b$` (bcrypt) o no.
+Si no es bcrypt, comparar con SHA-256, y si coincide, re-hashear con bcrypt
+y guardar. Solo durante el periodo de transición.
+
+**Opción B — Reset masivo:**
+Enviar correo a todos los usuarios para que restablezcan su contraseña
+via el nuevo endpoint `POST /api/auth/forgot-password`.
+
+**Script de migración manual (ejecutar UNA SOLA VEZ):**
+```sql
+-- Marcar contraseñas antiguas (SHA-256 tiene exactamente 64 hex chars)
+-- No hace nada automáticamente; el script Python las migra al primer login.
+SELECT id_usuario, username, LENGTH(contrasena) AS len
+FROM usuario
+WHERE contrasena NOT LIKE '$2b$%';
+```
 
 ---
 
-## Paso 5 — Levanta el frontend
+## Errores corregidos
 
-```bash
-cd FRONTED_DRIVEN   (o como se llame tu carpeta Vue)
-npm install
-npm run dev
-```
+### `security.py`
+| Código | Problema original | Corrección |
+|--------|-------------------|------------|
+| HASH-1 | `hashlib.sha256` sin sal — vulnerable a rainbow tables | Reemplazado por **bcrypt** (passlib) |
+| HASH-2 | `plain == stored` aceptaba contraseñas en texto plano | Eliminado |
+| HASH-3 | Tres estrategias de verificación mezcladas | Una sola: bcrypt |
+| JWT-1  | `datetime.utcnow()` deprecado en Python 3.12+ | `datetime.now(timezone.utc)` |
+| JWT-2  | Sin claim `iat` (issued-at) en el token | Agregado |
+| SEC-1  | `SECRET_KEY` hardcodeada en código fuente | Lee de variable de entorno `LOBRICARS_SECRET` |
+| SEC-2  | `get_current_user` / `require_admin` usaban `Header(None)` como param normal | Convertidas a funciones puras que reciben el string directamente |
 
-Abre: http://localhost:5173
+### `routers/auth.py`
+| Código | Problema original | Corrección |
+|--------|-------------------|------------|
+| AUTH-1 | Conexión cerrada antes de leer `lastrowid` en register | Todo dentro del mismo `with get_db()` |
+| AUTH-2 | Conexión cerrada antes de `verify_password` en login | Mismo bloque |
+| AUTH-3 | `EmailStr` importado sin usar | Eliminado |
+| AUTH-4 | `/me` con role admin sin verificar existencia | Verificación explícita con 404 |
+| AUTH-5 | No existía `forgot-password` | Agregado con token seguro + correo |
+| AUTH-6 | No existía `reset-password` | Agregado |
 
----
+### `routers/admin.py`
+| Código | Problema original | Corrección |
+|--------|-------------------|------------|
+| ADM-1  | Mismo patrón frágil conexión/verify_password | Unificado |
+| ADM-2  | `delete_cita`: historial borrado antes de verificar existencia de cita | Verificación primero |
+| ADM-3  | `hora` devuelta como `timedelta` → error JSON | Formateada como `HH:MM` |
+| ADM-4  | `require_admin` llamado incorrectamente | Llamada corregida |
+| ADM-5  | Sin endpoint de estadísticas | Agregado `GET /api/admin/stats` |
 
-## Credenciales de prueba
+### `routers/citas.py`
+| Código | Problema original | Corrección |
+|--------|-------------------|------------|
+| CIT-1  | `marca` podía quedar vacía si vehiculo="" y marca="" | Fallback a "Desconocido" |
+| CIT-2  | Sin placa → múltiples vehículos "SIN-PLACA" por usuario | Búsqueda por marca+modelo antes de crear |
+| CIT-3  | Servicio inexistente → silenciosamente usa `id=1` | Lanza HTTP 400 |
+| CIT-4  | Sin mecánico → usa `id=1` hardcodeado → posible FK violation | Usa `NULL` |
+| CIT-5  | Cliente podía poner estado "completada"/"confirmada" | Solo admin puede poner esos estados |
+| CIT-6  | Historial borrado antes de verificar propiedad de la cita | Verificación primero |
+| CIT-7  | `hora` como `timedelta` → error JSON | Formateada como `HH:MM` |
+| CIT-8  | Sin notificación al crear cita | Correo enviado tras crear |
 
-### Administrador
-| Campo | Valor |
-|---|---|
-| Email | `admin@driven.com` |
-| Contraseña | `admin123` |
+### `routers/perfil.py`
+| Código | Problema original | Corrección |
+|--------|-------------------|------------|
+| PRF-1  | `row["role"]` sobre `None` si admin no existía → TypeError | Verificación explícita |
+| PRF-2  | Contraseña y campos actualizados en dos queries separadas — inconsistente | Un solo UPDATE |
+| PRF-3  | Nuevo email no verificado contra duplicados | Verificación de unicidad antes de UPDATE |
+| PRF-4  | Admin intentando actualizar perfil buscaba en tabla `usuario` | Diferenciado por role |
+| PRF-5  | `hora` como `timedelta` en citas del perfil | Formateada como `HH:MM` |
 
-| Campo | Valor |
-|---|---|
-| Email | `soporte@driven.com` |
-| Contraseña | `admin1234` |
-
-### Clientes (login con username)
-| Usuario | Contraseña |
-|---|---|
-| `ana.garcia` | `hashed_password_1` |
-| `pedro.lopez` | `hashed_password_2` |
-| `maria.torres` | `hashed_password_3` |
-
-> Los clientes tienen contraseñas de placeholder. Puedes registrar un usuario nuevo
-> desde la pantalla de login y usarlo normalmente.
-
----
-
-## Endpoints disponibles
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| POST | /api/auth/login | Login de cliente |
-| POST | /api/auth/register | Registro de cliente |
-| GET  | /api/auth/me | Usuario actual |
-| POST | /api/auth/logout | Logout |
-| POST | /api/admin/login | Login de admin |
-| GET  | /api/admin/citas | Todas las citas (admin) |
-| GET  | /api/admin/usuarios | Lista de usuarios (admin) |
-| PUT  | /api/admin/citas/{id}/estado | Cambiar estado (admin) |
-| DELETE | /api/admin/citas/{id} | Eliminar cita (admin) |
-| GET  | /api/citas | Mis citas (cliente) |
-| POST | /api/citas | Crear cita |
-| PUT  | /api/citas/{id}/estado | Actualizar estado |
-| DELETE | /api/citas/{id} | Eliminar cita |
-| GET  | /api/servicios | Catálogo de servicios |
-| GET  | /api/perfil | Mi perfil |
-| PUT  | /api/perfil | Actualizar perfil |
-
-Documentación interactiva (Swagger): http://localhost:8000/docs
+### `routers/servicios.py`
+| Sin código | `precio` (Decimal) podía fallar serialización JSON | Cast a `float` |
+| Sin código | `duracion` como `timedelta` podía dar error | Formateada como `HH:MM` |

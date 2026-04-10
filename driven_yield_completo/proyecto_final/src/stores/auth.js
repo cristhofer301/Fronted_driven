@@ -26,11 +26,13 @@ export const useAuthStore = defineStore('auth', () => {
       const res = await fetch(`${API}/auth/me`, { headers: authHeaders() })
       if (res.ok) {
         user.value = await res.json()
+        console.log('INIT OK — user:', user.value)
       } else {
+        console.warn('INIT falló — status:', res.status)
         _clear()
       }
-    } catch {
-      // No borrar si hay error de red, mantener user para navegación
+    } catch (e) {
+      console.error('INIT error de red:', e)
     }
   }
 
@@ -101,6 +103,8 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = t
     user.value  = u
     localStorage.setItem('lobricars_token', t)
+    console.log('TOKEN GUARDADO:', localStorage.getItem('lobricars_token'))
+    console.log('USER GUARDADO:', u)
   }
 
   function _clear() {
