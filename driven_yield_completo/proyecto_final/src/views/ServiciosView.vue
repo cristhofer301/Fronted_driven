@@ -8,7 +8,7 @@
       <div class="bg-grid"></div>
     </div>
 
-    <!-- Header -->
+    <!-- subtitulo -->
     <div class="page-header">
       <div class="header-eyebrow">
         <span class="eyebrow-dot"></span>
@@ -18,13 +18,15 @@
       <p class="page-sub">Soluciones completas para mantener tu vehículo en óptimas condiciones</p>
     </div>
 
-    <!-- Filtros -->
+    <!-- buscador -->
     <section class="filters-section">
       <div class="filters-inner">
         <div class="search-wrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
           <input v-model="search" type="text" placeholder="Buscar servicio…" />
         </div>
+
+      <!--categorias-->
 
         <div class="filter-pills">
           <button

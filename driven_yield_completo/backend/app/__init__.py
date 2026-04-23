@@ -1,3 +1,4 @@
+<<<<<<< refs/remotes/origin/ajustes/cris
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
@@ -20,3 +21,6 @@ auth.init().then(() => {
   citas.init()
   app.mount('#app')
 })
+=======
+# app/__init__.py
+>>>>>>> local

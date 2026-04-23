@@ -139,7 +139,7 @@
       </div>
 
       <div class="services-grid">
-        <div
+        <div  
           v-for="(s, i) in serviciosPreview"
           :key="s.name"
           class="srv-card"
@@ -240,7 +240,7 @@
       <div class="footer-inner">
         <div class="footer-brand-col">
           <div class="footer-logo">
-            <span class="fl-main">LOBRICARS</span>
+            <span class="fl-main">DRIVEN YIELD</span>
             <span class="fl-sub">PRO SYSTEM</span>
           </div>
           <p class="footer-about">Taller mecánico profesional con más de 15 años de experiencia en el sector automotriz.</p>
@@ -278,7 +278,7 @@
       </div>
 
       <div class="footer-bottom">
-        <p>© 2025 Lobricars Pro System. Todos los derechos reservados.</p>
+        <p>© 2025 Driven Yield Pro System. Todos los derechos reservados.</p>
         <div class="footer-bottom-line"></div>
       </div>
     </footer>
